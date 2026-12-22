@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#583322">
-<title>老吴模拟器 V2.5.0 · 老吴的一天</title>
+<title>老吴模拟器 V2.6.0 · 雨停以前</title>
 <style>
 .stage{position:relative;isolation:isolate;width:100%;aspect-ratio:2.32;overflow:hidden;border:1px solid #a69166;border-radius:16px;background:#38392a;box-shadow:0 8px 27px #0c150e5e}
 .world{position:absolute;inset:0;width:100%;height:100%;isolation:isolate}
@@ -555,6 +555,14 @@ button.next { min-height: 56px; min-width: 0; padding-inline: 10px; font-size: 1
  mask:linear-gradient(to right,black 0 28%,transparent 28% 34%,black 34% 65%,transparent 65% 71%,black 71%);filter:blur(1.4px)}
 .world .wu-glint{border-radius:50%;width:5.1%;height:1.65%;background:radial-gradient(ellipse,#fff 8%,#fffadfe8 35%,#fff69e40 67%,transparent 73%);box-shadow:0 0 11px 2px #fff3969e;transform:translate(-50%,-50%) rotate(-14deg)}
 .world .wu-toy{height:auto;z-index:8;cursor:pointer;touch-action:manipulation;filter:drop-shadow(0 2px 1px #75381662);user-select:none}
+.world .mist-glass{position:absolute;left:59%;top:8%;width:38%;height:34%;z-index:1;pointer-events:none;touch-action:none;user-select:none}
+.world .mist-glass.live{pointer-events:auto;cursor:crosshair}
+.world .rain-light{position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(149deg,#4758763b,#35456554 64%,#4e383b32)}
+.world .rain-words{position:absolute;z-index:6;pointer-events:none;left:5%;top:25%;width:max-content;max-width:50%;padding:.52em .76em .56em;border:1px solid #ffedbe94;border-radius:1em 1em .3em 1em;color:#fff6df;background:#3b3027da;box-shadow:0 3px 9px #40271b35;text-shadow:0 1px 1px #33211580;font-size:clamp(12px,2.2vh,15px);line-height:1.6;text-align:left;font-weight:600;white-space:pre-line}
+.world .rain-words b{display:block;color:#f7d797;font-size:.88em;letter-spacing:.14em}
+.world .mist-glass[hidden],.world .rain-words[hidden],.world .rain-light[hidden]{display:none!important}
+#room-ui .rain-journal{margin:10px 0 12px}
+#room-ui .rain-journal p{white-space:pre-line}
 .actor-shadow {
   position: absolute; z-index: 3; pointer-events: none;
   left: var(--roam-x); top: var(--ground-y);
@@ -3934,6 +3942,7 @@ function finishMotion() {
 }
 
 function perform(name,track,follow) {
+  rainEnd();
   dayEnd();
   if(roam?.wu){roam.wu.wake=null;roam.wu.greet=null;if(roam.order?.friendly)roam.order=null}
   heldPose = undefined;
@@ -3969,6 +3978,7 @@ function animate(now) {
     backgroundTick(tick);
     if(roam){dayClock().now+=tick;dayTick()}
     foldTick();
+    rainTick();
     if(roam?.order?.friendly&&(!wuFree()||socialBand()<3||careTension()>=2))wuCancel();
     if (activeMotion) {
       activeMotion.clock+=tick;
@@ -4000,6 +4010,7 @@ function setMessage(message) {
 }
 
 function visibleScreen(next) {
+  if(next!=="game")rainEnd();
   screen = next;
   get("title").hidden = next !== "title";
   get("game").hidden = next !== "game";
@@ -4028,6 +4039,7 @@ function fitSceneLayer(layer) {
 }
 
 function openModal(name, keepFocus=false) {
+  rainEnd();
   dayEnd();
   foldStop();
   if(roam?.wu?.greet||roam?.order?.friendly)wuCancel();
@@ -4120,6 +4132,7 @@ function showTitle() {
 }
 
 function chooseRoom(room) {
+  rainEnd();
   foldStop();
   toggleRooms(false);
   if (run.room === room) return;
@@ -4359,6 +4372,7 @@ function shareSnack() {
 }
 
 function advance() {
+  rainEnd();
   dayEnd();
   cancelPendingMeal();
   const before=run.phase;
@@ -4860,6 +4874,7 @@ function restTime(band = bondBand(run.bond)) {
 function applyScene() {
   const room = run.room;
   if (roam?.room === room) return;
+  rainEnd();
   dayEnd();
   const layout = places[room];
   hideThought();
@@ -4951,6 +4966,7 @@ function pathBetween(layout,source,dest) {
 const routePriority = {idle:0, toy:1, player:2, hold:3, care:4};
 
 function orderRoute(dest,kind,arrive,delay=0) {
+  if(kind!=="idle")rainEnd();
   if(kind!=="idle")dayEnd();
   if(roam?.paper&&kind!=="idle")foldStop();
   const priority = routePriority[kind];
@@ -4984,7 +5000,7 @@ function startLeg(to) {
   const preFace=catDestinationFace(to);
   const oldFace=roam.facing;
   // 落座时需要看向的物件不决定行进方向。
-  const arrivalFace=preFace&&(hop||Math.abs(dx)<5||to==="aquaWatch"||roam.order?.dayLife?.kind==="sun"||(to==="edge"&&roam.order?.catProp))?preFace:0;
+  const arrivalFace=preFace&&(hop||roam.order?.rain||Math.abs(dx)<5||to==="aquaWatch"||roam.order?.dayLife?.kind==="sun"||(to==="edge"&&roam.order?.catProp))?preFace:0;
   if(Math.abs(dx)>.08)roam.facing=Math.sign(dx);
   else if(arrivalFace)roam.facing=arrivalFace;
   const heading=roam.facing,turn=!hop&&heading!==oldFace&&!reducedMotion.matches?440:0;
@@ -5060,6 +5076,7 @@ function airborne() {
 }
 
 function resetRoaming() {
+  rainEnd();
   dayEnd();
   foldStop();
   roam = null;
@@ -5104,6 +5121,7 @@ function stepRoam(tick) {
     return;
   }
   if(roam.paper||paperDrag)return;
+  if(roam.rainScene||rainTry())return;
   if(roam.dayLife||dayChoose())return;
   if(wuPause(tick))return;
   roam.rest -= tick;
@@ -5232,6 +5250,7 @@ function petCat() {
 }
 
 function approachCat(mode) {
+  rainEnd();
   if(mode==="tap"&&dayReply())return;
   dayEnd();
   if (!run || !roam || modal || screen !== "game") return;
@@ -5291,6 +5310,7 @@ function approachCat(mode) {
 }
 
 function playWithWand() {
+  rainEnd();
   dayEnd();
   if (!roam || modal || screen !== "game") return;
   if (roam.order?.priority >= routePriority.hold) {
@@ -6956,6 +6976,7 @@ function tickThoughts(tick) {
       saveRun();
     }
   }
+  if(roam.rainScene)return;
   if (run.phase>=3) return;
   const pending=roam.pendingThought;
   if (!get("cat-thought").hidden||!get("scene-feedback").hidden) return;
@@ -6967,6 +6988,7 @@ function tickThoughts(tick) {
 }
 
 function speakToCat() {
+  rainEnd();
   if(roam?.paper)foldStop();
   if (!roam||run.phase>=3||modal||!lesson.hidden||roam.time-roam.lastSpoke<6500) return;
   roam.lastSpoke=roam.time;
@@ -7374,7 +7396,7 @@ const vAwards=[
  ["collector","住得有讲究","收齐十二件家具",12,"home"],
  ["character","有点个性","任意性格达到 12",12,"cat"],
  ["trust","最佳搭档","亲密度达到 120",120,"heart"],
- ["friend","原来我才是老吴","几次午后陪坐，再一起招待橘猫",1,"cat"]
+ ["friend","原来我才是老吴","陪坐三次或一起看过两场雨，再给橘猫分零食",1,"cat"]
 ];
 function vData(){return run.life.v2}
 function vNewDaily(){
@@ -7532,7 +7554,7 @@ function vMark(key,id=""){
    if(trait!==undefined)x.traits[trait]=Math.min(20,x.traits[trait]+(key==="sit"||key==="talk"||key==="cook"?1:2));
    if(["sit","water","toy","find","shot","hold","furniture","fish","chapter","rest"].includes(key))vNote(key);
    if(key==="sit"&&vCount("sit")>=3)vNote("trained");
-   if(key==="share"&&vCount("sit")>=3&&!vCount("friend")){record("friend");vNote("friend")}
+   if(key==="share"&&(vCount("sit")>=3||rainRecord().seen===2)&&!vCount("friend")){record("friend");vNote("friend")}
  }
  if(key==="pet"&&run.phase===1&&run.cared&&!vDay("sit"))record("sit");
  if(key==="hold"&&!x.gestures.includes(id))x.gestures.push(id);
@@ -7770,12 +7792,12 @@ function vCat(){
 }
 function vNotesPage(){
  const list=Object.entries(vData().notes).sort(([,a],[,b])=>b[0]-a[0]);
- return foldJournal()+'<div class="v-sub">住进心里的事 <small>'+list.length+' / '+Object.keys(vNotes).length+'</small></div>'+
+ return foldJournal()+rainJournal()+'<div class="v-sub">住进心里的事 <small>'+list.length+' / '+Object.keys(vNotes).length+'</small></div>'+
   '<p class="v-tiny">「今日照顾」里和老吴聊一聊，它会提起以前的事。</p>'+
   (list.length?list.map(([k,[day,id]])=>{
     const [title,body,icon]=vNotes[k];
     return '<article class="v-paper v-note">'+(id?lifeImage("dishes",id):vIcon(icon))+'<div><small>第 '+day+' 天</small><b>'+title+'</b><p>'+body.replace("{dish}",recipes[id]?.name||"猫饭")+'</p></div></article>';
-  }).join(""):foldSaved().page?"":'<article class="jw-empty">'+jwCat("sleep")+'<b>第一张纸还空着</b><p>中午来地垫边陪它坐坐吧。</p></article>');
+  }).join(""):foldSaved().page||rainRecord().seen?"":'<article class="jw-empty">'+jwCat("sleep")+'<b>第一张纸还空着</b><p>中午来地垫边陪它坐坐吧。</p></article>');
 }
 function vWins(){
  const x=vData(),n=Object.keys(x.badges).length;
@@ -9044,8 +9066,8 @@ function wuPose(pose,att,key,ms){
  if(turn){x=leg.elapsed<leg.turn*.5?-1:.78;y=-.35}
  if(leg?.to==="bowl"&&!turn){x=.63;y=-.72}
  if(roam.at==="bowl"&&!leg&&idle&&roam.time-roam.atSince<1150){x=.5;y=-.64}
- const act=roam.paper||(roam.dayLife?.target?roam.dayLife:null);
- if(act?.target&&(idle||walking)&&!leg?.back){
+ const act=roam.paper||roam.rainScene||(roam.dayLife?.target?roam.dayLife:null);
+ if(act?.target&&(idle||walking||act===roam.rainScene&&key==="loaf")&&!leg?.back){
    const [px,py,size]=roam.position;
    const dx=(act.target[0]-px)*roam.facing/size-3,dy=(py-act.target[1])*1.5/size-12;
    const d=Math.hypot(dx,dy)+3;
@@ -9080,7 +9102,7 @@ function wuPose(pose,att,key,ms){
    if(nap&&!wake)add(17,2,4*pulse(now-m.tip-1350,250));
    if(wake&&age<820){add(22,2,10*pulse(age,305));add(23,2,-6*pulse(age-90,320))}
    if(act&&idle){
-     const reach=act.reach||0,lift=act.lift||0,bow=act.bow||0;
+     const reach=act.reach||0,lift=act===roam.rainScene?0:act.lift||0,bow=act.bow||0;
      const down=Math.max(0,-m.pitch);
      add(21,2,-35*down-8*bow);add(21,1,-23*down-(act.state==="pick"||act.state==="drop"?102:54)*bow);
      add(21,0,9*bow);add(5,1,-9*bow);add(2,2,-5*bow);
@@ -9397,6 +9419,7 @@ const catRig=(()=>{
    const {pose,att}=local(key,live&&["idle","sleep"].includes(key)?0:t);
    if(live)wuPose(pose,att,key,catLive.delta);
    if(live)dayPose(pose,att,key,t);
+   if(live&&roam.rainScene)rainPose(pose,att,key);
    if(canvas===actor&&roam?.at==="bowl"&&(key==="eat"||key==="drink")){
      // 用原轨道低头量匹配碗口高度。胸口跟着探出，前肢在肩下抵消水平位移。
      const water=key==="drink",p=t/catSpan[key];
@@ -9452,6 +9475,7 @@ const catRig=(()=>{
      }
    }
    if(canvas===actor&&roam?.paper)paperBones(world,unit);
+   if(live&&roam.rainScene)rainContact(world,unit);
    function piece(i,alpha=1){
      const s=slots[i],name=att[i],r=s.regions?.[name];if(!r||!name)return;
      const xy=map[r.path||r.name||name];if(!xy)return;
@@ -9514,6 +9538,7 @@ Object.assign(places.living.nodes,{entry:[42,79,.98],edge:[28,68,.89],quiet:[39,
 Object.assign(places.kitchen.nodes,{entry:[14,84,.99],near:[35,83,1],bowl:[54.9,73.8,.92]});
 Object.assign(places.bath.nodes,{entry:[13,85,.99],edge:[22.8,68,.87],near:[61,82,1],bowl:[26.1,73.4,.93]});
 function catDestinationFace(to){
+ if(roam.order?.rain&&to==="rainSeat")return 1; if(roam.order?.rain&&to.startsWith("rainSill"))return Number(to.at(-1))<2?-1:1;
  if(to==="near"&&roam.order?.dayLife?.kind==="sun")return 1;
  const id=roam.order?.catProp;
  if(to==="bowl"||to==="ball"||to==="box")return 1;
@@ -9592,6 +9617,12 @@ function catTarget(){
  if(roam.lastLeg&&after<(roam.lastLeg.hop?195:310)){
    const key=roam.lastLeg.hop?"land":"sit";return [key,catSpan[key]*after/(roam.lastLeg.hop?195:310),roam.lastLeg];
  }
+ const rain=roam.rainScene;
+ if(rain){
+   const down=["together","clear"].includes(rain.state)||rain.state==="chin"||
+    rain.state==="listenDrop"&&rain.seen&&!rain.mark;
+   return down?["loaf",Math.min(1.6,(roam.time-rain.at)/1000),rain]:["idle",0,rain];
+ }
  const routine=roam.dayLife;
  if(routine&&routine.state!=="walk"){
    const k=routine.key,d=catSpan[k];
@@ -9626,7 +9657,7 @@ function catTick(ms){
    else if(key==="sleep"&&state.prev?.[0]==="idle")state.mix=1050;
  }
  state.ms+=ms;
- if(!reset&&ms>0&&state.saved&&quiet&&key===state.saved[0]&&t===state.saved[1])return;
+ if(!reset&&ms>0&&state.saved&&quiet&&!roam.rainScene&&key===state.saved[0]&&t===state.saved[1])return;
  const sample=[key,Math.min(catSpan[key],Math.max(0,t))];
  if(state.prev&&state.ms<state.mix){
    const p=state.ms/state.mix;
@@ -10526,13 +10557,398 @@ function foldValid(s){
  (s.habit===undefined||Number.isInteger(s.habit)&&s.habit>=-2&&s.habit<=2)&&
  (s.page<3?s.choice==="":s.choice==="roll"||s.choice==="wait");
 }
+// 雨停以前。玻璃和爪尖都用原房间坐标，横向一格等于房宽的 1%。
+const rainPanes=[65.55,73.8,82.85,91.3],rainFeet=[73.05,81.3,75.35,83.8];
+const rainNode=i=>"rainSill"+i;
+rainFeet.forEach((x,i)=>{
+ const k=rainNode(i);
+ places.living.nodes[k]=[x,43.25,.7,1];
+ places.living.links.push(["bench",k],["window",k]);
+ for(let j=0;j<i;j++)places.living.links.push([rainNode(j),k]);
+});
+places.living.nodes.rainSeat=[68.4,43.25,.7,1];
+places.living.links.push(["window","rainSeat"],...rainFeet.map((_,i)=>["rainSeat",rainNode(i)]));
+const rainGlass=document.createElement("canvas"),rainTint=document.createElement("div"),rainWords=document.createElement("div");
+rainGlass.className="mist-glass";rainTint.className="rain-light";rainWords.className="rain-words";
+rainGlass.setAttribute("aria-label","客厅窗玻璃，可以在雾上轻轻划过");
+rainGlass.style.clipPath="polygon(7% 96%,8% 43%,13% 27%,23% 15%,36% 8%,51% 5%,66% 7%,82% 14%,95% 41%,99% 98%)";
+rainGlass.hidden=rainTint.hidden=rainWords.hidden=true;
+world.append(rainTint,rainGlass,rainWords);
+function glassContext(el){
+ el.width=532;el.height=714;
+ const g=el.getContext("2d");g.setTransform(14,0,0,21,-826,-168);
+ return g;
+}
+const rainCtx=glassContext(rainGlass),fogCtx=glassContext(document.createElement("canvas"));
+const paneMask=new Path2D(),archMask=new Path2D();
+archMask.moveTo(62,39.1);archMask.lineTo(63,21.8);
+archMask.bezierCurveTo(63,11,78,6.2,90.9,13.1);
+archMask.lineTo(95.8,29);archMask.lineTo(95.8,40.2);archMask.closePath();
+for(const [left,right] of [[61.9,68.9],[70.1,77.7],[79.1,86.5],[87.75,95.8]]){
+ for(const [top,base] of [[9,18.71],[19.45,26.55],[27.38,33.35],[34.18,39.1]]){
+   const skew=(left-62)*.029,dy=(left-62)*.011;
+   paneMask.moveTo(left,top+dy);paneMask.lineTo(right,top+dy+.05);
+   paneMask.lineTo(right,base+(base>38?skew:dy)+.06);paneMask.lineTo(left,base+(base>38?skew:dy));paneMask.closePath();
+ }
+}
+function throughGlass(g){g.clip(archMask);g.clip(paneMask)}
+function mistLine(g,p,q,width,color){
+ g.beginPath();g.moveTo(...p);g.lineTo(...q);g.lineCap="round";g.lineWidth=width;g.strokeStyle=color;g.stroke();
+}
+function dew(g,x,y,r){
+ g.beginPath();g.ellipse(x,y,r,r*.89,0,0,2*Math.PI);g.fillStyle="#39586c91";g.fill();
+ g.beginPath();g.ellipse(x,y+.075*r,r*.86,r*.72,0,0,2*Math.PI);g.fillStyle="#c9e9f3c4";g.fill();
+ g.beginPath();g.ellipse(x-.2*r,y-.31*r,r*.44,r*.19,-.3,0,2*Math.PI);g.fillStyle="#fffef5";g.fill();
+}
+function fogWindow(){
+ const g=fogCtx;
+ g.clearRect(59,8,38,34);g.save();throughGlass(g);
+ const m=g.createLinearGradient(60,10,76,40);
+ m.addColorStop(0,"#a4c4d7dd");m.addColorStop(.5,"#d8e8efbe");m.addColorStop(1,"#b7d1dadf");
+ g.fillStyle=m;g.fillRect(59,8,38,34);
+ for(let i=0;i<1120;i++){
+   const x=60+36*((i*.61803399)%1),y=10+31*((i*.406105)%1);
+   if(i%7===0)dew(g,x,y,.08+.16*((i*.924)%1));
+   else{g.fillStyle=i%2?"#ffffff3b":"#68899f18";g.fillRect(x,y,.075,.04)}
+ }
+ g.restore();
+}
+function rainClear(p,q,width,alpha=1){
+ const g=fogCtx;
+ g.save();g.globalCompositeOperation="destination-out";g.globalAlpha=alpha;
+ mistLine(g,p,q,width,"#000");mistLine(g,p,q,width+.7,"#0004");
+ g.restore();
+}
+function showDrizzle(r){
+ const g=rainCtx,elapsed=roam.time-r.start;
+ const opacity=reducedMotion.matches?1:Math.min(easeWu(elapsed/800),r.state==="clear"?1-easeWu((roam.time-r.at)/1000):1);
+ rainGlass.style.opacity=rainTint.style.opacity=opacity;
+ g.clearRect(59,8,38,34);g.save();throughGlass(g);
+ g.fillStyle="#4f718732";g.fillRect(59,8,38,34);
+ g.drawImage(fogCtx.canvas,59,8,38,34);
+ const sec=reducedMotion.matches?0:elapsed/1000;
+ for(let i=0;i<34;i++){
+   const y=9+(i*13.83+sec*(14+i%9))%33,x=61+(i*13.51)%38-y*.052;
+   mistLine(g,[x,y],[x-.22,y+1.7],.12,"#ffffff68");
+ }
+ for(let i=0;i<10;i++){
+   const v=(i*.41+sec*(.092+(i%3)*.045))%1;
+   const x=rainPanes[i%4]+1.7*Math.sin(i*3+.3),y=12+29*v;
+   mistLine(g,[x,y-.4-v*4],[x,y],.32,"#60809022");dew(g,x,y,.27+.17*(i%3));
+ }
+ if(r.drop){
+   const [x,y]=r.drop;
+   if(r.mark&&r.state==="listenDrop"){
+     mistLine(g,[r.mark.x,r.mark.y],[x,y],.43,"#f6f4dd88");
+   }
+   mistLine(g,[x,y-2.2],[x,y],.5,"#446c8c44");
+   dew(g,x,y,.81);
+   if(r.twin)dew(g,...r.twin,.54);
+ }
+ g.restore();
+}
+function rainCaption(line){
+ if(rainWords.dataset.line===line)return;
+ rainWords.dataset.line=line;rainWords.hidden=!line;
+ rainWords.replaceChildren();
+ if(line){
+   const title=document.createElement("b");title.textContent="雨停以前";
+   rainWords.append(title,document.createTextNode(line));
+ }
+}
+function rainPoint(e){
+ const w=world.getBoundingClientRect();
+ return [(e.clientX-w.left)*100/w.width,(e.clientY-w.top)*100/w.height];
+}
+function rainInArch([x,y]){return rainCtx.isPointInPath(archMask,x*14-826,y*21-168)}
+function rainInGlass([x,y]){
+ return rainInArch([x,y])&&rainCtx.isPointInPath(paneMask,x*14-826,y*21-168);
+}
+function paneIndex(x){
+ return x<69.5?0:x<78.4?1:x<87.1?2:3;
+}
+function rainStroke(r,e){
+ const d=r.drag,point=rainPoint(e);
+ const [x,y]=point;
+ if(x<60||x>97||y<9||y>41){d.last=null;return}
+ const p=d.last||point;
+ d.last=point;rainClear(p,point,3.25);
+ if(rainInGlass(point)){
+   if(Math.hypot(d.origin[0]-x,(d.origin[1]-y)*1.5)>1.45)d.moved=true;
+   d.good=point;r.target=point;
+ }
+ showDrizzle(r);
+}
+rainGlass.addEventListener("pointerdown",e=>{
+ if(!e.isPrimary||e.button!==0)return;
+ const r=roam?.rainScene,point=rainPoint(e);
+ if(!r||r.drag||r.state==="clear"||!rainInArch(point))return;
+ e.preventDefault();e.stopPropagation();
+ rainGlass.setPointerCapture(e.pointerId);
+ r.drag={id:e.pointerId,origin:point,last:point,good:null,moved:false};
+ rainStroke(r,e);
+});
+rainGlass.addEventListener("pointermove",e=>{
+ const r=roam?.rainScene;
+ if(!r?.drag||e.pointerId!==r.drag.id)return;
+ e.preventDefault();rainStroke(r,e);
+});
+rainGlass.addEventListener("pointerup",e=>{
+ const r=roam?.rainScene,d=r?.drag;
+ if(!d||e.pointerId!==d.id)return;
+ e.preventDefault();e.stopPropagation();rainStroke(r,e);r.drag=null;
+ if(!d.moved)return;
+ const [x,y]=d.good;
+ r.mark={pane:paneIndex(x),x,y};r.user=true;rainCaption("一滴水从指印里溜了出来。");
+ // 只保存已松手的有效笔画落点。猫完成动作前不算一次相遇。
+ run.life.rainWindow={...rainRecord(),pending:r.mark};saveRun();
+ if(r.state==="walk"&&roam.order?.rain===r&&roam.order.path.length){
+   roam.order.path[roam.order.path.length-1]=rainNode(r.mark.pane);
+ }
+ r.attend=true;
+});
+for(const type of ["pointercancel","lostpointercapture"])rainGlass.addEventListener(type,e=>{
+ if(roam?.rainScene?.drag?.id===e.pointerId)rainEnd();
+});
+rainGlass.addEventListener("click",e=>{e.stopPropagation();e.preventDefault()});
+function rainRecord(){
+ const a=run.life.rainWindow||{};
+ const mark=m=>m&&Number.isInteger(m.pane)&&m.pane>=0&&m.pane<4&&
+  Number.isFinite(m.x)&&Number.isFinite(m.y)&&m.x>60&&m.x<97&&m.y>9&&m.y<41?
+  {pane:m.pane,x:m.x,y:m.y}:null;
+ return {seen:[1,2].includes(a.seen)?a.seen:0,mark:mark(a.mark),pending:mark(a.pending)};
+}
+function rainJournal(){
+ const a=rainRecord();
+ const line=a.pending?"窗上那道指印还在。白天到客厅，等它过来。":!a.seen?"客厅窗上起了雾。闲下来时，陪它看一会儿。":
+   a.seen===1?(a.mark?"我的指尖停在哪儿，它的眼睛就跟到哪儿。":"它用脸颊蹭开一点雾。一只眼睛，刚够。")+
+    "下回到客厅，再去窗边看看。":a.mark?"我擦过的那扇窗格上，多了一道短短的爪印。":"它把爪子藏进肚皮底下。窗里，刚好装得下两双眼睛。";
+ return '<article class="v-paper v-note rain-journal">'+vIcon("water")+'<div><small>客厅 · '+(a.seen===2&&!a.pending?'白天轻点薄雾':run.phase<2?"早上或中午":"明早再来")+'</small><b>雨停以前</b><p>'+line+(a.seen===2&&!a.pending&&!vCount('friend')?' 橘猫下回来，也给它留点零食吧。':'')+'</p></div></article>';
+}
+function rainFree(){
+ return roam&&screen==="game"&&run.room==="living"&&run.phase<2&&!run.visitEntered&&
+   !modal&&!document.hidden&&lesson.hidden&&get("visit-talk").hidden&&roomMenu.hidden&&
+   !get("care-sheet").open&&!pendingMeal&&!seeking&&!roam.paper&&!paperDrag&&!roam.paperRequest&&
+   !roam.dayLife&&!roam.order?.friendly&&!(roam.toy>0)&&!activeMotion&&!pickup&&!roam.wu?.greet&&!roam.wu?.wake&&!wuAsleep();
+}
+function rainEnd(finished=false){
+ const r=roam?.rainScene;
+ if(!r&&!roam?.rainIdle)return;
+ if(r){
+   if(roam.order?.rain===r)roam.order=null;
+   roam.rainScene=null;
+   if(r.drag&&rainGlass.hasPointerCapture(r.drag.id))rainGlass.releasePointerCapture(r.drag.id);
+   roam.rainDue=roam.time+10500;
+   roam.rainDone=finished||r.told;
+   roam.rest=Math.max(1800,restTime());roam.dayNext=roam.time+3600;
+ }
+ roam.rainIdle=false;
+ rainGlass.hidden=rainTint.hidden=true;rainGlass.classList.remove("live");
+ rainCaption("");world.classList.remove("misty");
+}
+function rainStage(r,state){
+ r.at=roam.time;r.state=state;
+ r.touch=false;r.lift=0;r.sweep=0;r.cheek=0;r.peek=0;r.lids=-1;r.lastContact=null;
+}
+function rainBegin(a){
+ // 已经看完后，轻点薄雾可重听那场雨，划过则按新的指印玩。
+ const replay=a.seen===2&&!a.pending;
+ const mark=a.pending||(replay?null:a.mark);
+ const r=roam.rainScene={start:roam.time,seen:replay?0:a.seen,replay,mark,user:!!a.pending,
+  pane:mark?.pane??(a.seen&&!replay?1:3),attend:false,drag:null,target:mark?[mark.x,mark.y]:[a.seen&&!replay?73:86,21]};
+ heldPose=undefined;roam.rainIdle=false;hideThought();fogWindow();
+ if(a.pending)rainClear([mark.x,mark.y-2.2],[mark.x,mark.y],3);
+ rainGlass.hidden=rainTint.hidden=false;
+ rainGlass.classList.add("live");world.classList.add("misty");
+ rainStage(r,"listen");
+ rainCaption(!a.seen?"雨又落在窗上了。":a.pending?"刚才，擦到哪儿了？":"又是那扇窗。");
+ showDrizzle(r);
+}
+function rainTry(){
+ if(run.room!=="living"||run.phase>=2||roam.rainDone||roam.time<(roam.rainDue??3850)||
+   !rainFree()||roam.wu?.press||roam.time<wuMind().quiet||!get("scene-feedback").hidden||
+   ["boxInside","boxPeek"].includes(heldPose))return false;
+ const a=rainRecord();
+ // 两次之后只在空闲窗上留薄雾。要再玩，由手指唤回。
+ if(a.seen===2&&!a.pending){
+   if(!roam.rainIdle){
+     roam.rainIdle=true;fogWindow();rainGlass.hidden=false;rainGlass.classList.add("live");
+     rainGlass.style.opacity=".35";rainCtx.clearRect(59,8,38,34);
+     rainCtx.drawImage(fogCtx.canvas,59,8,38,34);
+   }
+   return false;
+ }
+ rainBegin(a);return true;
+}
+function rainDest(r){return !r.mark&&r.seen?"rainSeat":rainNode(r.mark?.pane??3)}
+function rainWalk(r){
+ r.pane=r.mark?.pane??(r.seen?1:3);
+ rainStage(r,"walk");
+ const dest=rainDest(r);
+ if(!orderRoute(dest,"idle",()=>{
+   if(roam.rainScene!==r)return;
+   if(roam.at!==rainDest(r)){rainWalk(r);return}
+   r.pane=r.mark?.pane??(r.seen?1:3);
+   rainStage(r,"listenDrop");r.attend=false;
+   rainCaption(r.mark?"":r.seen?"它往窗台那头挪了挪。":"在窗雾上划一划，\n或陪它听听雨。");
+ }))return rainEnd();
+ roam.order.rain=r;
+}
+function rainFinish(r){
+ if(r.drag||r.attend||document.hidden)return;
+ const previous=rainRecord();
+ run.life.rainWindow={seen:r.replay?2:Math.min(2,r.seen+1),mark:r.mark||previous.mark,pending:null};
+ r.told=true;saveRun();rainStage(r,"together");
+ rainCaption(r.replay?"雨脚轻了。":r.seen?(r.user?"一长一短，两道印子。":r.mark?"它还记得，我擦的是哪一格。":"那一半窗台，它没坐。"):
+   "巷口那场雨，它躲在纸箱里。\n这回，我们都在窗里。");
+}
+function rainTick(){
+ const r=roam?.rainScene;
+ if(!r){
+   if(roam?.rainIdle&&(!rainFree()||roam.order?.priority>0))rainEnd();
+   return;
+ }
+ if(!rainFree()||roam.order&&roam.order.rain!==r)return rainEnd();
+ const now=roam.time,t=now-r.at,state=r.state;
+ const f=(at,d)=>easeWu((t-at)/d),pulse=(at,d)=>Math.sin(Math.PI*f(at,d))**2;
+ const x=rainPanes[r.pane],left=r.pane<2,sign=left?-1:1;
+ const ready=state!=="walk"&&state!=="listen";
+ const still=r.seen&&!r.mark;
+ r.twin=null;r.lids=-1;
+ if(r.attend&&ready&&!r.drag&&!(state==="touch"&&t<1510)){
+   r.attend=false;rainCaption("");
+   if(roam.at!==rainDest(r))rainWalk(r);
+   else rainStage(r,"listenDrop");
+   return;
+ }
+ if(state==="listen"){
+   r.drop=r.mark?[r.mark.x,r.mark.y]:[x,14.5+10.7*f(310,1140)];
+   if(!r.drag&&t>1340){
+     rainCaption(r.mark||r.seen?"":"在窗雾上划一划，\n或陪它听听雨。");
+     rainWalk(r);
+   }
+ }else if(state==="walk"){
+   const z=(t%2800)/2800;
+   r.drop=r.mark?[r.mark.x,r.mark.y]:[rainPanes[r.pane],15+22*easeWu(z)];
+   if(!roam.order&&!roam.leg)return rainEnd();
+ }else if(state==="listenDrop"){
+   const period=r.mark?1260:still?3350:4480;
+   const m=r.mark;
+   const y=m?Math.min(36.1,m.y):16;
+   const sx=m?m.x:x-1.2;
+   const p=f(260,period*.69);
+   r.drop=[sx+((!m&&!still?x-1.65:x)-sx)*p,y+((m?36.25:37.15)-y)*p];
+   if(!m&&t<period*.42){
+     const k=f(100,period*.39);
+     r.twin=[r.drop[0]+2.2*(1-k),r.drop[1]+3.4*(1-k)];
+   }
+   if(still)r.peek=.83*f(0,850);
+   if(!r.drag&&t>period){rainCaption("");rainStage(r,m?"touch":still?"chin":"nuzzle")}
+ }else if(state==="touch"){
+   // 肩先上抬，掌心贴到玻璃后再向下拖，直到松开才收爪。
+   const learn=r.seen&&!r.user;
+   r.lift=f(60,590)-f(learn?1370:960,510);
+   r.sweep=learn?.87*f(710,620):.24*f(695,240);
+   r.touch=t>=630&&t<=(learn?1370:965);
+   r.drop=[x,36.25+2.71*r.sweep];
+   if(t>1610)r.lids=t<1760?1:t<1910?2:0;
+   if(!r.drag&&t>2070){rainStage(r,"peek");rainCaption("")}
+ }else if(state==="peek"){
+   r.peek=pulse(0,2100);r.drop=[x,38.6];if(t>1960)rainFinish(r);
+ }else if(state==="nuzzle"){
+   r.cheek=f(100,600)-f(1580,530);r.sweep=f(660,870);
+   r.touch=t>610&&t<1590;r.drop=[x-1.65*sign+1.9*r.sweep,37.15+f(650,920)*1.32];
+   r.lids=t>510&&t<1710?2:1;
+   if(t>2220)rainFinish(r);
+ }else if(state==="chin"){
+   r.peek=.86*(1-f(1080,850));r.drop=[x,36.3+f(0,1240)*2.45];
+   if(t>420&&t<1450)r.lids=t<600||t>1230?1:2;
+   if(t>1930)rainFinish(r);
+ }else if(state==="together"){
+   r.drop=null;
+   if(t>2900&&!r.drag){
+     rainStage(r,"clear");rainCaption("");rainGlass.classList.remove("live");
+   }
+ }else if(state==="clear"&&t>1030){rainEnd(true);return}
+ r.target=r.drag?.good||r.drop||
+   [roam.position[0]-sign*6,roam.position[1]-4];
+ showDrizzle(r);
+}
+function rainPose(pose,att,key){
+ const r=roam.rainScene;
+ if(!r||roam.leg||roam.order)return;
+ const m=wuMind(),t=roam.time-r.at;
+ const add=(n,j,v)=>pose[n*5+j]+=v;
+ const twitch=(at,d)=>Math.sin(Math.PI*easeWu((t-at)/d))**2;
+ if(r.state==="listen"){
+   add(22,2,16*twitch(0,440));add(23,2,-10*twitch(145,450));add(21,2,8*m.pitch);
+   add(8,2,11*twitch(120,820));
+ }
+ if(key==="loaf"&&(r.state==="listenDrop"||r.state==="chin")){
+   const k=r.peek;
+   add(21,0,21*k);add(21,1,-16*k+8*m.pitch);add(21,2,13*m.pitch-7*k);
+   add(22,2,8*m.ear);
+   for(const n of [27,28]){
+     pose[n*5]=(n===27?4:3)*m.eye-1;pose[n*5+1]=4.5*m.up-2;
+   }
+ }
+ if(key==="idle"){
+   const up=Math.max(0,m.pitch),down=Math.max(0,-m.pitch);
+   add(21,2,12*up-6*down);add(21,1,6*up);
+   const k=r.lift,q=r.sweep;
+   if(k){
+     const h=(55-38*q)*k;
+     add(4,0,11*k);add(4,1,h);
+     add(15,0,-11*k);add(15,1,-h);
+     add(2,1,13*k);add(2,2,-7*k);
+     add(18,1,(32-10*q)*k);add(18,2,(94-47*q)*k);
+     add(19,2,(60+5*q)*k);add(20,2,(-127+26*q)*k);
+     add(21,0,-12*k);add(21,2,-15*k);add(21,1,-12*k);
+     add(7,2,8*k);add(8,2,-11*k);
+   }
+   const cheek=r.cheek||0,lean=cheek+(r.peek||0);
+   if(lean){
+     add(21,0,(42+29*q)*cheek+39*r.peek);add(21,1,-22*lean);add(21,2,(7-26*q)*cheek-8*r.peek);
+     add(2,2,-6*lean);add(2,0,9*lean);add(5,0,13*lean);
+     add(23,2,-12*lean);
+   }
+ }
+ if(r.lids>=0)for(const [s,name] of [[23,"eyeN"],[25,"eyeF"]])att[s]=name+["","Half","Closed"][r.lids];
+}
+function rainContact(bones,unit){
+ const r=roam.rainScene;
+ if(!r?.touch||roam.leg)return;
+ const paw=r.state==="touch",[x,y,size]=roam.position,k=24*size/420;
+ const [a,b,c,d,u,v]=bones[paw?20:29],dx=paw?7:14,dy=paw?8:1;
+ const p=[x+roam.facing*((u+dx*a+dy*c)/unit-310)*k,y+((v+dx*b+dy*d)/unit-533)*k/1.5];
+ rainClear(r.lastContact||p,p,paw?2.4:3.1);
+ r.lastContact=p;
+}
+document.addEventListener("pointerdown",e=>{
+ if(!roam||!roam.rainScene&&!roam.rainIdle)return;
+ if(!e.isPrimary||e.target!==rainGlass)rainEnd();
+ else if(roam.rainIdle&&e.button===0&&!(roam.order?.priority>0)&&rainFree()&&rainInArch(rainPoint(e))){
+   if(roam.order?.kind==="idle")roam.order=null; // 走完当下的一步，交还给窗边路线
+   rainBegin(rainRecord());
+ }
+},true);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)rainEnd()});
+window.addEventListener("blur",()=>rainEnd());
 function foldSaved(){return run.life.paperStory||{page:0,choice:""}}
+function foldBookPause(){
+ if(run.phase>=2)return "明早回客厅，不用补做照顾。";
+ if(run.visitEntered)return "等窗边的客人离开再看。";
+ if(!lesson.hidden)return "先等这段引导结束。";
+ if(pendingMeal||roam?.order?.priority>0||pickup)return "等老吴忙完再看，不用补做照顾。";
+ return "";
+}
 function foldJournal(){
- const {page,choice}=foldSaved();
+ const {page,choice}=foldSaved(),pause=foldBookPause();
  const hint=page===6?foldMemory(choice):page?"上次读到 · "+foldNames[Math.floor(page/2)]:"客厅里，纸角翘起来了。";
  const links=page<6?vButton(page?"接着看":"去客厅","fold","now"):"";
- return '<section class="fold-entry"><b>'+foldTitle+'</b><p>'+(run.phase>=2?"早上或中午，回客厅接着看。":hint)+'</p><div>'+links+
- foldNames.map((name,i)=>page>=2*i+2?vButton("回看 · "+name,"fold",String(i)):"").join("")+'</div></section>';
+ const replay=foldNames.map((name,i)=>page>=2*i+2?vButton("回看 · "+name,"fold",String(i)):"").join("");
+ return '<section class="fold-entry"><b>'+foldTitle+'</b><p>'+hint+
+   (pause?'<br>'+(page===6?"回看 · ":"")+pause:"")+'</p>'+(pause?"":"<div>"+links+replay+"</div>")+'</section>';
 }
 function foldAvailable(){
  return roam&&screen==="game"&&run.room==="living"&&run.phase<2&&!run.visitEntered&&lesson.hidden&&
@@ -10555,9 +10971,8 @@ function foldStop(delay=15000){
  roam.rest=Math.max(roam.rest,1200);
 }
 function foldFromBook(id){
- if(run.phase>=2||run.visitEntered||pendingMeal||!lesson.hidden||roam?.order?.priority>0||pickup){
-   vNotice("等早上或中午，老吴闲下来时再去客厅。");return;
- }
+  rainEnd();
+ const pause=foldBookPause();if(pause){vNotice(pause);return}
  const page=id==="now"?foldSaved().page:2*Number(id);
  if(page>=6||!Number.isInteger(page)||page<0)return;
  vClose();
@@ -10566,6 +10981,7 @@ function foldFromBook(id){
  if(!foldReady())feedback("等老吴忙完，就从这里接着看。");
 }
 function foldOpen(page,replay){
+  rainEnd();
   dayEnd();
  if(!foldReady()||page>5)return;
  roam.paperRequest=null;
@@ -10704,7 +11120,7 @@ function foldTick(){
  if(show&&foldInvite.hidden)foldInvite.textContent=(roam.paperSubtitle||(page?"续看 · "+foldNames[Math.floor(page/2)]:foldTitle))+"  ›";
  foldInvite.hidden=!show;
  if(page===6&&run.room==="living"){
-   if(open&&!roam.dayLife&&performance.now()>=(paperPause.get(run)||0)&&careTension()<2&&now>=(roam.nextPaper??(2350+(socialBand()<2?650:0)-habit*(choice==="roll"?200:-200)))&&!paperDrag&&now>=wuMind().quiet){
+   if(open&&!roam.dayLife&&!roam.rainScene&&performance.now()>=(paperPause.get(run)||0)&&careTension()<2&&now>=(roam.nextPaper??(2350+(socialBand()<2?650:0)-habit*(choice==="roll"?200:-200)))&&!paperDrag&&now>=wuMind().quiet){
      paperInvite(choice);return;
    }
    paperPaint({left:34,ball:roam.leftBall||(choice==="roll"&&!roam.invited&&!reducedMotion.matches?[43,66.9]:[39,78]),trace:true,choice,ready:foldReady()&&careTension()<2});
